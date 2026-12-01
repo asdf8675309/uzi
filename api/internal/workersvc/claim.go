@@ -580,6 +580,11 @@ type ClaimEvalTrial struct {
 type ClaimSecrets struct {
 	ForgeUsername string `json:"forge_username"`
 	ForgePAT      string `json:"forge_pat"`
+	// ForgeExpiresAt is when ForgePAT stops working. Present ONLY for an installation token (a GitHub
+	// App connection), and only sent to a worker that advertises forge_credential_renew_v1, which
+	// renews it through the run's forge credential route. omitempty is load-bearing: a PAT claim's
+	// wire stays BYTE-IDENTICAL to today's (no key).
+	ForgeExpiresAt *time.Time `json:"forge_expires_at,omitempty"`
 	// ForgeFetchPAT is held by the worker for eval checkout and fetches only.
 	ForgeFetchPAT       string `json:"forge_fetch_pat,omitempty"`
 	AnthropicOAuthToken string `json:"anthropic_oauth_token"`

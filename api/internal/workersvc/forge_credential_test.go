@@ -2,6 +2,7 @@ package workersvc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -11,6 +12,36 @@ import (
 	"testing"
 	"time"
 )
+
+// forge_expires_at is the worker's only signal to start a credential lease. A PAT claim must keep
+// today's wire byte-for-byte (no key), and an App claim must carry the expiry as RFC 3339.
+func TestClaimSecretsForgeExpiresAtWire(t *testing.T) {
+	pat, err := json.Marshal(ClaimSecrets{ForgePAT: "pat-value"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(pat), "forge_expires_at") {
+		t.Fatalf("a PAT claim carries the App-only expiry key: %s", pat)
+	}
+	expiry := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	app, err := json.Marshal(ClaimSecrets{ForgePAT: "ghs_token", ForgeExpiresAt: forgeExpiryPointer(expiry)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(app), `"forge_expires_at":"2026-12-01T03:00:00Z"`) {
+		t.Fatalf("an App claim lost its expiry: %s", app)
+	}
+}
+
+// An App claim must wait for a worker that can renew, and a transient exchange failure must requeue the
+// run: both have to sit on the requeue side of finishRunClaim's classification, not the terminal side.
+func TestForgeClaimFailuresRequeue(t *testing.T) {
+	for _, err := range []error{errForgeRenewalCapabilityMissing, errForgeCredentialTransient} {
+		if claimAssemblyTerminal(err) {
+			t.Fatalf("%v is classified terminal", err)
+		}
+	}
+}
 
 func TestForgeCredentialClaimFence(t *testing.T) {
 	worker := store.Worker{ID: uuid.New(), UserID: uuid.New()}

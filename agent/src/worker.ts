@@ -6,6 +6,7 @@ import type { WorkerClient } from "./client.js";
 import { RequestError } from "./client.js";
 import { CLAUDE_PROVIDER_CAPABILITY, CLAUDE_PROVIDER_JOB_CAPABILITY, CLAUDE_PROVIDER_JUDGE_CAPABILITY, CODEX_PROVIDER_CAPABILITY, CODEX_PROVIDER_CHECKER_CAPABILITY, CODEX_PROVIDER_JUDGE_CAPABILITY } from "./provider-binding.js";
 import { RUN_ENV_CAPABILITY, RUN_ENV_V2_CAPABILITY } from "./run-env-claim.js";
+import { FORGE_CREDENTIAL_RENEW_CAPABILITY } from "./forge-credentials.js";
 import { TerminalRejectionCoordinator } from "./terminal-rejections.js";
 import { replaySegment } from "./batcher.js";
 import type { Outbox, PendingFinalize } from "./outbox.js";
@@ -1110,6 +1111,10 @@ export class Worker {
           // (placement 00534), and client.ts requireProviderCapability refuses a provider judge claim on
           // a registration that did not advertise it.
           CLAUDE_PROVIDER_JUDGE_CAPABILITY,
+          // This image starts a credential lease for a claim that carries secrets.forge_expires_at and
+          // renews the installation token before it expires (forge-credentials.ts). Advertised
+          // UNCONDITIONALLY: the api hands a GitHub App claim only to a worker advertising it.
+          FORGE_CREDENTIAL_RENEW_CAPABILITY,
           // PRD #4322 M1b: this image runs a Claude provider-bound JOB (job-runner.ts provider path:
           // exact-key result/output redaction, staged output capture, provider gateway-limit
           // settlement). Advertised UNCONDITIONALLY: the api places a provider job only on a worker

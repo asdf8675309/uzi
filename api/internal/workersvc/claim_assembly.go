@@ -415,6 +415,7 @@ func (s *Service) assembleClaim(ctx context.Context, wkr store.Worker, run store
 	// the repo and connection ROWS (the per-repo settings the claim is assembled from);
 	// nothing reaches the forge.
 	var botPAT []byte
+	var forgeExpiry time.Time
 	if !isolated {
 		// forgecred.Open, not box.Open: a GitHub App connection stores a
 		// domain-separated envelope, and the raw box cannot authenticate it.
@@ -428,12 +429,25 @@ func (s *Service) assembleClaim(ctx context.Context, wkr store.Worker, run store
 		// worker's path is identical for both credential types: it receives a
 		// working token and never learns which kind it got. The App private key
 		// never leaves the API. A PAT short-circuits with itself.
-		gitToken, _, resolveErr := forge.ResolveGitCredentialWithExpiry(
+		//
+		// An installation token expires, and only a worker that renews it can finish a long run, so
+		// an App claim is never handed to one that cannot. Checked before the exchange so a worker
+		// that will be refused does not cost a token mint.
+		if forge.IsGitHubAppCredential(string(botPAT)) && !slices.Contains(wkr.ProtocolCapabilities, capability.ForgeCredentialRenewV1) {
+			return nil, errForgeRenewalCapabilityMissing
+		}
+		gitToken, expiry, resolveErr := forge.ResolveGitCredentialWithExpiry(
 			ctx, forge.Type(rc.ForgeType), rc.BaseUrl, string(botPAT), 20*time.Second)
 		if resolveErr != nil {
+			// A timeout or upstream 5xx clears on its own: requeue. Anything else (a revoked
+			// installation, a rejected key, a permission mismatch) stays terminal.
+			if errors.Is(resolveErr, forge.ErrCredentialTransient) {
+				return nil, fmt.Errorf("%w: %w", errForgeCredentialTransient, resolveErr)
+			}
 			return nil, fmt.Errorf("%w: forge credential could not be resolved", errCredentialUnavailable)
 		}
 		botPAT = []byte(gitToken)
+		forgeExpiry = expiry
 	}
 
 	// A trial's only forge credential goes to the worker's checkout seam.
@@ -1129,6 +1143,7 @@ func (s *Service) assembleClaim(ctx context.Context, wkr store.Worker, run store
 			// App's bot login; commit and PR attribution still use rc.BotUsername.
 			ForgeUsername:       gitCredentialUsername(rc.ForgeType, rc.BotUsername, string(botPAT)),
 			ForgePAT:            string(botPAT),
+			ForgeExpiresAt:      forgeExpiryPointer(forgeExpiry),
 			ForgeFetchPAT:       forgeFetchPAT,
 			AnthropicOAuthToken: string(anthropic),
 			Provider:            providerBinding,

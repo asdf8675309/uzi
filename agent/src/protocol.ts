@@ -1179,6 +1179,10 @@ export interface CodexRefreshResponse {
  */
 export interface ClaimSecrets {
   forge_pat: string;
+  /** When `forge_pat` stops working (RFC 3339). Present ONLY for a GitHub App installation token, and
+   *  only sent to a worker advertising forge_credential_renew_v1; the worker renews it through
+   *  POST /api/worker/runs/{id}/forge/credential. A PAT claim omits the key. */
+  forge_expires_at?: string;
   /** Worker-owned HTTPS Git fetch credential, exclusive to eval trials. */
   forge_fetch_pat?: string;
   // The Anthropic subscription OAuth token (M3 sets it as

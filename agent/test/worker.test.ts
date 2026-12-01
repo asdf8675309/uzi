@@ -996,6 +996,7 @@ describe("Worker — job dispatch and capability (PRD #1908 M4)", () => {
     assert.ok(caps?.includes("eval_trial_v1"), "forge-silent eval delivery is advertised on registration");
     assert.ok(caps?.includes("cross_check_v1"), "cross_check_v1 is advertised even when Codex is unavailable on this worker");
     assert.ok(caps?.includes("cross_check_pins_v1"), "cross-check pins are advertised independently of Codex availability");
+    assert.ok(caps?.includes("forge_credential_renew_v1"), "installation-token renewal is advertised, since the api gives a GitHub App claim only to a worker that reports it");
     assert.ok(caps?.includes("template_effort_v1"), "template effort pins (issue #3258) are advertised independently of Codex availability");
     assert.ok(caps?.includes("cross_check_codex_lead_v1"), "the Claude checker capability is advertised independently of Codex availability");
     assert.ok(caps?.includes("cross_check_gated_v1"), "the gated plan cross-check capability (PRD #3708 M2) is advertised independently of Codex availability");
@@ -1067,6 +1068,7 @@ describe("Worker — codex_harness_v1 conditional advertisement (PRD #1332 D3 / 
     "claude_phase_models_v1",
     "claude_provider_v1",
     "claude_provider_judge_v1",
+    "forge_credential_renew_v1",
     "claude_provider_job_v1",
     ...(process.platform === "linux" ? ["ci_artifacts_v1"] : []),
   ];

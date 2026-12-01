@@ -2,6 +2,7 @@ import { EvalTrialError, validateEvalClaim } from "./eval-trial.js";
 import { RUN_ENV_FORM_CHARS_MAX, RUN_ENV_FORMS_OVER_BUDGET, multiLineSecretVariables, runEnvClaimForms, type RunEnvClaimForms, type ScanNeedle } from "./run-env-forms.js";
 import { redactPorcelainLine, hitVariableNames, resolveScanNeedles, scanCoversCandidate, scanRunEnvRange, FORMS_OVER_BUDGET, patchScanVerdict, type NeedleResolution, type RunEnvScanVerdict } from "./run-env-scan.js";
 import { runEnvContextField } from "./run-env-lane.js";
+import { beginForgeCredentialLease } from "./forge-credentials.js";
 import { markRunEnvSeen, runEnvSeen } from "./run-env-seen.js";
 import type { RemediationRestrictionProgress, RetainedAdoptionRefusal } from "./git.js";
 import { FreshConfigLockedError, FreshSeedError } from "./git.js";
@@ -6660,6 +6661,15 @@ export class RunRunner {
     // A loop, not an argument spread: the form count is data-sized and a spread past the engine's call-argument limit throws RangeError.
     for (const form of runEnvForms.redaction) runScopedSecrets.push(form);
     for (const s of runScopedSecrets) this.log.addSecret(s);
+    // A GitHub App claim's forge_pat is an installation token that expires (~1 h), and the App key
+    // never reaches the worker, so only the API can mint its replacement. The lease renews it through the
+    // run's forge credential route and keeps every issued token registered for redaction. forge_pat stays
+    // the stable alias the rest of this function captured: git and the forge client resolve it to the live
+    // token at the network boundary. Released with the other per-run secrets at terminal below.
+    const forgeLease = claim.secrets.forge_expires_at
+      ? beginForgeCredentialLease(claim.secrets.forge_pat, claim.secrets.forge_expires_at, claim.secrets.forge_username,
+          () => this.client.refreshForgeCredential(runId, claim.claim_generation ?? 0), this.log)
+      : undefined;
     // Codex canaries and provider forms were ALREADY registered before construction; append them
     // to runScopedSecrets AFTER the add loop — never inside it — so each is registered
     // exactly ONCE yet still evicted at the terminal (removeSecret is ref-counted, so a
@@ -8132,6 +8142,7 @@ export class RunRunner {
       // will not resume". The park is the first path that reaches here and DOES
       // resume, so both sentences are corrected above rather than left to mislead.)
       for (const s of [...runScopedSecrets, ...fetchSecrets]) this.log.removeSecret(s);
+      forgeLease?.release();
       const live = this.liveScanNeedles.get(runId);
       if (live === flight.scanNeedles || (live === FORMS_OVER_BUDGET && flight.scanOverBudget)) this.liveScanNeedles.delete(runId);
       // ── The park / shutdown carve-out (PRD #35 Decision 6a; PRD #556 M1) ──────

@@ -4106,6 +4106,17 @@ var errPhaseModelsCapabilityMissing = errors.New("worker lacks the harness phase
 // worker and nothing is delivered. Its message carries no secret bytes.
 var errRunEnvCapabilityMissing = errors.New("worker lacks the run_env capability for a run with environment variables")
 
+// errForgeRenewalCapabilityMissing marks a GitHub App claim offered to a worker that does not
+// advertise forge_credential_renew_v1: its installation token would expire mid-run with nothing to
+// replace it. Transient like errRunEnvCapabilityMissing: the run returns to queued for a worker that
+// can renew, and no token is delivered. Its message carries no secret bytes.
+var errForgeRenewalCapabilityMissing = errors.New("worker cannot renew GitHub App installation tokens")
+
+// errForgeCredentialTransient marks a forge credential exchange that failed for a reason that may
+// clear on its own (network failure, timeout, upstream 429 or 5xx). Transient: the run returns to
+// queued, instead of failing as errCredentialUnavailable, which is terminal.
+var errForgeCredentialTransient = errors.New("forge credential exchange temporarily failed")
+
 // errRunEnvStale marks a claim whose run environment lists changed between assembly and the
 // finish transaction (a create, rotation, delete, disable or enable). Transient: the run
 // returns to queued and nothing is delivered.

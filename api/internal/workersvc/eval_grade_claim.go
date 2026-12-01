@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/vtmocanu/uzi/api/internal/capability"
+	"github.com/vtmocanu/uzi/api/internal/forge"
+	"github.com/vtmocanu/uzi/api/internal/forgecred"
 	"github.com/vtmocanu/uzi/api/internal/pgconv"
 	"github.com/vtmocanu/uzi/api/internal/runkind"
 	"github.com/vtmocanu/uzi/api/internal/secretopen"
@@ -155,10 +158,21 @@ func (s *Service) readGradePayload(ctx context.Context, worker store.Worker, run
 	if err != nil {
 		return nil, err
 	}
-	botPAT, err := s.box.Open(rc.TokenCiphertext)
+	// forgecred.Open, not box.Open: an App connection stores a domain-separated envelope the raw
+	// box cannot open. The grade lane only fetches at the start of the run and never renews, so it
+	// is handed the exchanged installation token, never the App key.
+	envelope, err := forgecred.Open(s.box, rc.TokenCiphertext)
 	if err != nil {
 		return nil, errCredentialUnavailable
 	}
+	gitToken, _, err := forge.ResolveGitCredentialWithExpiry(ctx, forge.Type(rc.ForgeType), rc.BaseUrl, string(envelope), 20*time.Second)
+	if err != nil {
+		if errors.Is(err, forge.ErrCredentialTransient) {
+			return nil, fmt.Errorf("%w: %w", errForgeCredentialTransient, err)
+		}
+		return nil, errCredentialUnavailable
+	}
+	botPAT := []byte(gitToken)
 	payload := &ClaimPayload{
 		RunID: run.ID.String(), Kind: runkind.EvalGrade, Status: run.Status, ClaimGeneration: run.ClaimGeneration,
 		EvalGrade: &ClaimEvalGrade{Mode: row.Mode, Harness: run.Harness, WallDeadlineAt: row.DeadlineAt.Time.UTC()},

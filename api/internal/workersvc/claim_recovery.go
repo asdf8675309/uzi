@@ -235,7 +235,8 @@ func (s *Service) finishRunClaim(ctx context.Context, run store.Run, payload *Cl
 	transient := errors.Is(assemblyErr, store.ErrVaultSealStale) || errors.Is(assemblyErr, errVaultLocked) || errors.Is(assemblyErr, errAutoPoolEmpty) ||
 		errors.Is(assemblyErr, errCustomModelCapabilityMissing) || errors.Is(assemblyErr, errPhaseModelsCapabilityMissing) || errors.Is(assemblyErr, errCrossCheckPinsCapabilityMissing) ||
 		errors.Is(assemblyErr, errReserveHeld) ||
-		errors.Is(assemblyErr, errRunEnvCapabilityMissing) || errors.Is(assemblyErr, errRunEnvStale)
+		errors.Is(assemblyErr, errRunEnvCapabilityMissing) || errors.Is(assemblyErr, errRunEnvStale) ||
+		errors.Is(assemblyErr, errForgeRenewalCapabilityMissing) || errors.Is(assemblyErr, errForgeCredentialTransient)
 	// errCredentialDisabled is its own non-terminal classification (PRD #1732 D14): neither
 	// transient nor terminal, so it must pass this early return to reach the fenced park. So is
 	// errRunOverrideUnavailable (PRD #3250), which parks on its own hold.

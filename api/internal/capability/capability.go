@@ -496,6 +496,13 @@ const TaskReviewSettingsV1 = "task_review_settings_v1"
 // protocol fact, so it lives in the protocol vocabulary only.
 const FreshResumeV1 = "fresh_resume_v1"
 
+// ForgeCredentialRenewV1 negotiates installation-token renewal for a GitHub App connection: a worker
+// that reports it reads secrets.forge_expires_at from the claim, starts a credential lease and renews
+// the token through POST /api/worker/runs/{id}/forge/credential before it expires. A worker that does
+// not report it is never handed an App-backed claim, since its token would lapse mid-run with no way
+// to replace it; the run returns to queued for a capable worker. PAT connections do not need it.
+const ForgeCredentialRenewV1 = "forge_credential_renew_v1"
+
 var protocolVocabulary = map[string]struct{}{
 	TaskReviewSettingsV1:            {},
 	RunEnvV1:                        {},
@@ -575,11 +582,12 @@ var protocolVocabulary = map[string]struct{}{
 	PublicationResumeV1:             {},
 	ForgeAPISuccessV1:               {},
 	FreshResumeV1:                   {},
+	ForgeCredentialRenewV1:          {},
 }
 
 // protocolOrder fixes FilterProtocol's stable output order (protocolVocabulary is a map,
 // so its own iteration order is not stable). Keep in lockstep with protocolVocabulary.
-var protocolOrder = []string{ProviderPolicyHoldV1, PendingOutcomeScopedClaimV1, ForgeCloneSuccessV1, TaskCheckpointCoordinatesV1, WorkerMemoryPressureV1, WorkerMemoryAuthorityClaimV1, MemoryParkSettlementV1, DindMaintenanceV1, HibernationCachePruneV1, HibernationInventoryV1, CompletionInterlockV1, RecoveryArchiveV1, RecoveryArchiveV2, RecoveryInventoryV1, RecoveryCompletedPublicationV1, RecoveryHeldPublicationV1, RecoveryHeldPublicationV2, RecoveryBindinglessClosedV1, RecoveryRunOpenHoldsV1, RecoveryPrerequisiteClosureV1, RecoveryTerminalPreservationV1, CodexHarnessV1, CodexRuntimeV2, CodexRuntimeV3, CodexRefreshRecoveryV1, CodexAccountParkV1, CodexCustomModelV1, ClaudePhaseModelsV1, CodexPhaseModelsV1, CodexCompletionInterlockV1, CredentialSwitchV1, CredentialSwitchInPlaceV1, CodexCredentialSwitchV1, CodexSwitchStoppedV1, MilestoneReconciliationClaimV1, WallParkV1, ParkRunV1, InputReceiptsV1, InputInclusionV1, GateRevisionV1, PlanRevisionRetryV1, AdviceClaimFenceV1, JobRunnerV1, EvalTrialV1, EvalGradeV1, EvalGradePairwiseV1, EvalGradeProviderV1, JobFilesV1, IsolatedFetchV1, IsolatedJobV1, CrossCheckV1, CrossCheckLaneV1, CrossCheckRoundsV1, CrossCheckPinsV1, CrossCheckCodexLeadV1, CrossCheckGatedV1, ClaudeProviderV1, ClaudeProviderJudgeV1, ClaudeProviderJobV1, CodexProviderV1, CodexProviderJudgeV1, CodexProviderCheckerV1, CrossCheckSemanticPlanV1, CrossCheckOwnerSteeringV1, CompletionSemanticPublicationV1, CrossCheckCodeV1, CIConfigGuardV1, RepoAgentSourceV1, AgentSourceRequestV1, IssueKeyV1, CIArtifactsV1, PublicationResumeV1, ForgeAPISuccessV1, RunEnvV1, RunEnvV2, TemplateEffortV1, TaskReviewSettingsV1, FreshResumeV1}
+var protocolOrder = []string{ProviderPolicyHoldV1, PendingOutcomeScopedClaimV1, ForgeCloneSuccessV1, TaskCheckpointCoordinatesV1, WorkerMemoryPressureV1, WorkerMemoryAuthorityClaimV1, MemoryParkSettlementV1, DindMaintenanceV1, HibernationCachePruneV1, HibernationInventoryV1, CompletionInterlockV1, RecoveryArchiveV1, RecoveryArchiveV2, RecoveryInventoryV1, RecoveryCompletedPublicationV1, RecoveryHeldPublicationV1, RecoveryHeldPublicationV2, RecoveryBindinglessClosedV1, RecoveryRunOpenHoldsV1, RecoveryPrerequisiteClosureV1, RecoveryTerminalPreservationV1, CodexHarnessV1, CodexRuntimeV2, CodexRuntimeV3, CodexRefreshRecoveryV1, CodexAccountParkV1, CodexCustomModelV1, ClaudePhaseModelsV1, CodexPhaseModelsV1, CodexCompletionInterlockV1, CredentialSwitchV1, CredentialSwitchInPlaceV1, CodexCredentialSwitchV1, CodexSwitchStoppedV1, MilestoneReconciliationClaimV1, WallParkV1, ParkRunV1, InputReceiptsV1, InputInclusionV1, GateRevisionV1, PlanRevisionRetryV1, AdviceClaimFenceV1, JobRunnerV1, EvalTrialV1, EvalGradeV1, EvalGradePairwiseV1, EvalGradeProviderV1, JobFilesV1, IsolatedFetchV1, IsolatedJobV1, CrossCheckV1, CrossCheckLaneV1, CrossCheckRoundsV1, CrossCheckPinsV1, CrossCheckCodexLeadV1, CrossCheckGatedV1, ClaudeProviderV1, ClaudeProviderJudgeV1, ClaudeProviderJobV1, CodexProviderV1, CodexProviderJudgeV1, CodexProviderCheckerV1, CrossCheckSemanticPlanV1, CrossCheckOwnerSteeringV1, CompletionSemanticPublicationV1, CrossCheckCodeV1, CIConfigGuardV1, RepoAgentSourceV1, AgentSourceRequestV1, IssueKeyV1, CIArtifactsV1, PublicationResumeV1, ForgeAPISuccessV1, RunEnvV1, RunEnvV2, TemplateEffortV1, TaskReviewSettingsV1, FreshResumeV1, ForgeCredentialRenewV1}
 
 // FilterProtocol returns the members of in that are in the PROTOCOL vocabulary, DROPPING
 // unknowns silently (never an error), deduped, in stable order. It mirrors Filter but

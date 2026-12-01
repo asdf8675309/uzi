@@ -1,6 +1,8 @@
 // Worker-private installation-token rotation. No App key is ever delivered here.
 // A stable claim credential remains an alias so callers that captured it before
 // a long model turn still resolve the latest token at the network boundary.
+/** Advertised on worker registration. The API hands an App-backed claim only to a worker reporting it. */
+export const FORGE_CREDENTIAL_RENEW_CAPABILITY = "forge_credential_renew_v1";
 export interface ForgeCredentialResponse { forge_pat: string; expires_at: string }
 interface SecretLogger { addSecret(value: string): void; removeSecret(value: string): void }
 interface Lease {
@@ -87,26 +89,25 @@ export function beginForgeCredentialLease(
         schedule();
         return true;
       } catch {
-        // Neither upstream error bodies nor tokens may enter logs.
-        schedule(true);
+        // Neither upstream error bodies nor tokens may enter logs. Once the last token has expired
+        // nothing renewed it, so stop: a lease that outlived its run must not retry forever.
+        if (lease.expiry <= Date.now()) dispose(); else schedule(true);
         return false;
       } finally { inFlight = undefined; }
     })();
     return inFlight;
   };
-  schedule();
-  return {
-    refresh: renew,
-    release() {
-      if (lease.disposed) return;
-      lease.disposed = true;
-      if (timer) clearTimeout(timer);
-      for (const alias of lease.values) {
-        const group = leases.get(alias);
-        group?.delete(lease);
-        if (!group?.size) leases.delete(alias);
-      }
-      for (const value of lease.values) log.removeSecret(value);
-    },
+  const dispose = () => {
+    if (lease.disposed) return;
+    lease.disposed = true;
+    if (timer) clearTimeout(timer);
+    for (const alias of lease.values) {
+      const group = leases.get(alias);
+      group?.delete(lease);
+      if (!group?.size) leases.delete(alias);
+    }
+    for (const value of lease.values) log.removeSecret(value);
   };
+  schedule();
+  return { refresh: renew, release: dispose };
 }
